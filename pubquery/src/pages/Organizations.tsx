@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Home, Search, MapPin, ExternalLink } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ensureLink, setProp, setNamed } from '@/utils/seo'
+import { getOrganizationsWithVenues } from '@/lib/sanity-queries'
 
 type OrgRow = {
   organization_id: number
@@ -18,8 +19,6 @@ type OrgRow = {
   cider_price?: number | null
   drink_price?: number | null
 }
-
-const API_URL = `${import.meta.env.VITE_API_BASE_URL}/api/organizations/withVenues`
 
 export default function OrganizationsDirectory() {
   const [rows, setRows] = useState<OrgRow[]>([])
@@ -77,11 +76,48 @@ export default function OrganizationsDirectory() {
     let mounted = true
     ;(async () => {
       try {
-        const res = await fetch(API_URL)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data: OrgRow[] = await res.json()
+        const data = await getOrganizationsWithVenues()
+
+        // Transform Sanity data to match OrgRow format
+        const transformedRows: OrgRow[] = []
+        data.forEach(org => {
+          if (org.venues && org.venues.length > 0) {
+            // Create a row for each venue
+            org.venues.forEach(venue => {
+              transformedRows.push({
+                organization_id: org.organization_id,
+                organization_name: org.display_name,
+                display_name: org.display_name,
+                logo_url: org.logo_url,
+                location: venue.location,
+                venue_name: venue.venue_name,
+                maps_link: venue.maps_link,
+                organization_description: org.description,
+                organization_fb_page: org.fb_page,
+                beer_price: org.standard_beer_price,
+                cider_price: org.standard_cider_price,
+                drink_price: org.standard_drink_price,
+              })
+            })
+          } else {
+            // Organization without venues
+            transformedRows.push({
+              organization_id: org.organization_id,
+              organization_name: org.display_name,
+              display_name: org.display_name,
+              logo_url: org.logo_url,
+              location: '',
+              organization_description: org.description,
+              organization_fb_page: org.fb_page,
+              beer_price: org.standard_beer_price,
+              cider_price: org.standard_cider_price,
+              drink_price: org.standard_drink_price,
+            })
+          }
+        })
+
         if (mounted) {
-          setRows(data)
+          setRows(transformedRows)
           setLoading(false)
         }
       } catch (e: unknown) {

@@ -15,6 +15,7 @@ import { createPubLinkProps } from '@/utils/eventLinks'
 import { useLocation, useNavigate } from 'react-router-dom'
 import StorePromoCard from '@/components/StorePromoCard'
 import OrganisationListCard from '@/components/OrganisationListCard'
+import { getUpcomingPubs, getClosestDinner } from '@/lib/sanity-queries'
 type PromoDinner = { _promo: true }
 type PromoCounter = { _promoCounter: true }
 type DinnerItem = Dinner | PromoDinner | PromoCounter
@@ -31,15 +32,15 @@ export default function Home() {
   const locationObj = useLocation()
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/pubs/getUpcoming`)
-      .then((res) => res.json())
+    getUpcomingPubs()
       .then((data) => setPubs(data))
+      .catch((error) => console.error('Error fetching pubs:', error))
   }, [])
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/dinners/getClosest`)
-      .then((res) => res.json())
-      .then((data) => setDinners(data))
+    getClosestDinner()
+      .then((data) => setDinners(data ? [data] : []))
+      .catch((error) => console.error('Error fetching dinners:', error))
   }, [])
 
   const kthPubs = prepareKthPubsWithBrazilia(pubs)

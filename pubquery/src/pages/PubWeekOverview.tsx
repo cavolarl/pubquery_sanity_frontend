@@ -9,6 +9,7 @@ import { prepareKthPubsWithBrazilia } from '@/utils/kthBrazilia'
 import { useJsonLd, usePageMeta, pubToEventJsonLd } from '@/utils/seo'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createPubLinkProps } from '@/utils/eventLinks'
+import { getWeekOverview } from '@/lib/sanity-queries'
 
 function isWeekdayISO(iso: string) {
   const d = iso.length > 10 ? new Date(iso) : parseISO(iso)
@@ -132,14 +133,62 @@ export default function PubWeekOverview({
   useEffect(() => {
     async function fetchData() {
       try {
-        const body = { location, week: format(selectedWeek, 'yyyy-MM-dd') }
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/pubs/weekOverview`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+        // Calculate start and end of the week
+        const weekStart = startOfWeek(selectedWeek, { weekStartsOn: 1 }) // Monday
+        const weekEnd = addDays(weekStart, 6) // Sunday
+
+        const startDate = format(weekStart, 'yyyy-MM-dd\'T\'00:00:00')
+        const endDate = format(weekEnd, 'yyyy-MM-dd\'T\'23:59:59')
+
+        const pubs = await getWeekOverview(startDate, endDate)
+
+        // Filter by location if needed
+        const filteredPubs = location === 'kth'
+          ? pubs.filter(pub => {
+              const loc = pub.location?.toLowerCase() || ''
+              return loc.includes('kth') || loc.includes('kungliga')
+            })
+          : location === 'su'
+          ? pubs.filter(pub => {
+              const loc = pub.location?.toLowerCase() || ''
+              return loc.includes('stockholms universitet') || loc.includes('karolinska')
+            })
+          : pubs
+
+        // Group pubs by day and build week overview structure
+        const days: WeekOverviewDay[] = []
+        for (let i = 0; i < 7; i++) {
+          const dayDate = addDays(weekStart, i)
+          const dayStr = format(dayDate, 'yyyy-MM-dd')
+          const dayPubs = filteredPubs.filter(pub =>
+            pub.date.startsWith(dayStr)
+          )
+
+          days.push({
+            date: format(dayDate, 'yyyy-MM-dd\'T\'00:00:00'),
+            weekdayShort: format(dayDate, 'EEE', { locale: sv }),
+            isToday: format(new Date(), 'yyyy-MM-dd') === dayStr,
+            pubs: dayPubs,
+            openCount: dayPubs.length,
+            cheapestBeer: dayPubs.length > 0
+              ? dayPubs
+                  .filter(p => p.beer_price)
+                  .sort((a, b) => (a.beer_price || 0) - (b.beer_price || 0))
+                  .slice(0, 1)
+                  .map(p => ({ price: p.beer_price!, name: p.display_name }))
+              : null
+          })
+        }
+
+        const todayStr = format(new Date(), 'yyyy-MM-dd')
+        const openToday = filteredPubs.filter(pub => pub.date.startsWith(todayStr))
+
+        setWeekOverview({
+          occupancy: 0, // This would need to be calculated based on attendance
+          openTodayCount: openToday.length,
+          totalPubs: filteredPubs.length,
+          days
         })
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-        setWeekOverview(await res.json())
       } catch (error) {
         console.error('Failed to fetch week overview data:', error)
         setWeekOverview(null)

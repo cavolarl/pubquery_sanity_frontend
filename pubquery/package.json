@@ -11,10 +11,16 @@
     "preview": "vite preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "start": "serve -s dist"
+    "start": "serve -s dist",
+    "studio": "cd studio && npm install --silent && npx sanity dev",
+    "studio:deploy": "cd studio && npm install --silent && npx sanity deploy",
+    "studio:build": "cd studio && npm install --silent && npx sanity build"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.3",
+    "@sanity/client": "^7.13.0",
+    "@sanity/image-url": "^1.2.0",
+    "@sanity/vision": "^4.16.0",
     "@tailwindcss/vite": "^4.1.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -27,6 +33,7 @@
     "react-dom": "^19.1.0",
     "react-helmet": "^6.1.0",
     "react-router-dom": "^7.8.0",
+    "sanity": "^4.16.0",
     "serve": "^14.2.4",
     "simple-icons": "^15.9.0",
     "tailwind-merge": "^3.3.1",

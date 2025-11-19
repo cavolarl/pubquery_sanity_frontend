@@ -4,6 +4,7 @@ import type { Pub } from '@/types/Pub'
 import PubModal from '@/components/PubModal'
 import { useJsonLd, usePageMeta, pubToEventJsonLd } from '@/utils/seo'
 import { Link } from 'react-router-dom'
+import { getPubById } from '@/lib/sanity-queries'
 
 // Mirror modal UI/logic
 import { Beer, Users, MapPin, Clock, Spool, Share2} from 'lucide-react'
@@ -129,11 +130,11 @@ export default function EventPage({ asModal }: Props) {
     let mounted = true
     ;(async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/pubs/${numericId}`)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data: Pub = await res.json()
+        const data = await getPubById(numericId)
+        if (!data) throw new Error('Event not found')
         if (mounted) setPub(data)
-      } catch {
+      } catch (error) {
+        console.error('Error fetching event:', error)
         setError('Kunde inte hämta event')
       }
     })()
